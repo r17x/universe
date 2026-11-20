@@ -35,6 +35,14 @@
             nerd-fonts.symbols-only
             geist-font
           ];
+
+          system.activationScripts.cleanupLegacyFonts.text = ''
+            find /Library/Fonts -maxdepth 1 -type f \
+              \( -name "FiraCode*" -o -name "Hack*" -o -name "JetBrains*" \
+                 -o -name "LigaSFMono*" -o -name "Recursive*" -o -name "RecMono*" \
+                 -o -name "Symbols*" -o -name "sketchybar-app-font*" \
+              \) -delete
+          '';
         };
     };
 

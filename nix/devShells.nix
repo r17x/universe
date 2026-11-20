@@ -342,6 +342,23 @@
           ci = pkgs.mkShell {
             description = "CI Environment";
           };
+
+          #
+          #
+          #    $ nix develop github:r17x/nixpkgs#visual
+          #
+          #    nixpkgs' swift has no SwiftPM and its bundled clang doesn't match
+          #    the nix apple-sdk's prebuilt .swiftinterface files, so it cannot
+          #    build Foundation-importing Swift here. This shell provides ffmpeg
+          #    for inspection only — compile with the real Apple Command Line
+          #    Tools toolchain instead, see visual/README.md.
+          #
+          visual = pkgs.mkShell {
+            description = "Multimedia/creative workspace — ffmpeg for inspecting output of Swift renderers built with the real Apple toolchain";
+            nativeBuildInputs = [
+              pkgs.ffmpeg
+            ];
+          };
         };
 
     };

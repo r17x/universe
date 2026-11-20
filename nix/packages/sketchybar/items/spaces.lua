@@ -128,44 +128,73 @@ for i = 1, 10 do
 end
 
 if is_aerospace then
+	local focused_ws = nil
+	local update_gen = 0
+
 	local function update_aerospace(env)
-		local focused = env and tonumber(env.FOCUSED_WORKSPACE) or nil
+		if env and env.FOCUSED_WORKSPACE then
+			focused_ws = tonumber(env.FOCUSED_WORKSPACE)
+		end
+		local focused = focused_ws
+		update_gen = update_gen + 1
+		local gen = update_gen
 
-		sbar.exec("aerospace list-windows --all --format '%{app-name}|%{workspace}'", function(result)
-			local workspace_apps = {}
-			for line in result:gmatch("[^\r\n]+") do
-				local app, ws = line:match("(.+)|(.+)")
-				if app and ws then
-					local ws_num = tonumber(ws)
-					if ws_num then
-						if not workspace_apps[ws_num] then
-							workspace_apps[ws_num] = {}
-						end
-						table.insert(workspace_apps[ws_num], app)
+		sbar.exec("aerospace list-apps --format '%{app-name}'", function(apps_result)
+			if gen ~= update_gen then
+				return
+			end
+			local running = {}
+			for app in apps_result:gmatch("[^\r\n]+") do
+				running[app] = true
+			end
+
+			sbar.exec(
+				"aerospace list-windows --all --format '%{app-name}|%{workspace}|%{window-title}'",
+				function(result)
+					if gen ~= update_gen then
+						return
 					end
+					local workspace_apps = {}
+					local workspace_seen = {}
+					for line in result:gmatch("[^\r\n]+") do
+						local app, ws, title = line:match("([^|]+)|([^|]+)|(.*)")
+						if app and ws and running[app] and title ~= "" then
+							local ws_num = tonumber(ws)
+							if ws_num then
+								if not workspace_apps[ws_num] then
+									workspace_apps[ws_num] = {}
+									workspace_seen[ws_num] = {}
+								end
+								if not workspace_seen[ws_num][app] then
+									workspace_seen[ws_num][app] = true
+									table.insert(workspace_apps[ws_num], app)
+								end
+							end
+						end
+					end
+
+					sbar.begin_config()
+					for ws = 1, 10 do
+						local has_windows = workspace_apps[ws] ~= nil
+						local is_focused = ws == focused
+						local visible = has_windows or is_focused
+
+						spaces[ws]:set({ drawing = visible, label = build_icon_line(workspace_apps[ws]) })
+						space_brackets[ws]:set({ drawing = visible })
+						space_paddings[ws]:set({ drawing = visible })
+
+						if focused then
+							set_space_highlight(ws, is_focused)
+						end
+					end
+					sbar.end_config()
 				end
-			end
-
-			sbar.begin_config()
-			for ws = 1, 10 do
-				local has_windows = workspace_apps[ws] ~= nil
-				local is_focused = ws == focused
-				local visible = has_windows or is_focused
-
-				spaces[ws]:set({ drawing = visible, label = build_icon_line(workspace_apps[ws]) })
-				space_brackets[ws]:set({ drawing = visible })
-				space_paddings[ws]:set({ drawing = visible })
-
-				if focused then
-					set_space_highlight(ws, is_focused)
-				end
-			end
-			sbar.end_config()
+			)
 		end)
 	end
 
-	local window_observer = sbar.add("item", { drawing = false, updates = true })
-	window_observer:subscribe("aerospace_workspace_change", update_aerospace)
+	local window_observer = sbar.add("item", { drawing = false, updates = true, update_freq = 5 })
+	window_observer:subscribe({ "aerospace_workspace_change", "front_app_switched", "routine" }, update_aerospace)
 
 	update_aerospace()
 else

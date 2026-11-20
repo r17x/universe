@@ -72,15 +72,8 @@ sbar.add("item", {
 	click_script = "nowplaying-cli next",
 })
 
-local interrupt = 0
+local hovered = false
 local function animate_detail(detail)
-	if not detail then
-		interrupt = interrupt - 1
-	end
-	if interrupt > 0 and not detail then
-		return
-	end
-
 	sbar.animate("tanh", 30, function()
 		media_artist:set({ label = { width = detail and "dynamic" or 0 } })
 		media_title:set({ label = { width = detail and "dynamic" or 0 } })
@@ -96,20 +89,25 @@ media_cover:subscribe("media_change", function(env)
 
 		if drawing then
 			animate_detail(true)
-			interrupt = interrupt + 1
-			sbar.delay(5, animate_detail)
+			sbar.delay(5, function()
+				if not hovered then
+					animate_detail(false)
+				end
+			end)
 		else
 			media_cover:set({ popup = { drawing = false } })
+			animate_detail(false)
 		end
 	end
 end)
 
 media_cover:subscribe("mouse.entered", function(env)
-	interrupt = interrupt + 1
+	hovered = true
 	animate_detail(true)
 end)
 
 media_cover:subscribe("mouse.exited", function(env)
+	hovered = false
 	animate_detail(false)
 end)
 
